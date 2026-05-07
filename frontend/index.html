@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Document System</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // Скрываем всё до загрузки JS чтобы не было мигания
+        document.addEventListener('DOMContentLoaded', function() {}, false);
+        if (localStorage.getItem('token')) {
+            document.documentElement.style.visibility = 'hidden';
+        }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <!-- Экран выбора роли -->
+        <div id="roleSelection" class="role-selection" style="display: none;">
+            <div class="role-card">
+                <h1>RAG Document System</h1>
+                <p>Система работы с технической документацией</p>
+
+                <div class="role-buttons">
+                    <button type="button" onclick="showAdminLogin()" class="role-btn admin-btn">
+                        <span class="icon">🔐</span>
+                        <span>Войти как Администратор</span>
+                        <small>Управление документами и настройками</small>
+                    </button>
+
+                    <button type="button" onclick="showUserLogin()" class="role-btn user-btn">
+                        <span class="icon">💬</span>
+                        <span>Войти как Пользователь</span>
+                        <small>Задавать вопросы по документации</small>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Форма входа админа -->
+        <div id="adminLogin" class="login-form" style="display: none;">
+            <div class="login-card">
+                <h2>Вход для администратора</h2>
+                <form onsubmit="loginAdmin(event)">
+                    <div class="form-group">
+                        <label for="adminUsername">Логин</label>
+                        <input type="text" id="adminUsername" required placeholder="admin">
+                    </div>
+                    <div class="form-group">
+                        <label for="adminPassword">Пароль</label>
+                        <input type="password" id="adminPassword" required placeholder="••••••">
+                    </div>
+                    <div id="adminLoginError" class="error-message" style="display: none;"></div>
+                    <button type="submit" class="btn-primary">Войти</button>
+                    <button type="button" onclick="showRoleSelection()" class="btn-secondary">Назад</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Форма входа/регистрации пользователя -->
+        <div id="userLogin" class="login-form" style="display: none;">
+            <div class="login-card">
+                <h2 id="userFormTitle">Вход пользователя</h2>
+                <form onsubmit="loginUser(event)">
+                    <div class="form-group">
+                        <label for="userUsername">Логин</label>
+                        <input type="text" id="userUsername" required placeholder="username">
+                    </div>
+                    <div class="form-group">
+                        <label for="userPassword">Пароль</label>
+                        <input type="password" id="userPassword" required placeholder="••••••">
+                    </div>
+                    <div id="userLoginError" class="error-message" style="display: none;"></div>
+                    <button type="submit" class="btn-primary" id="userLoginBtn">Войти</button>
+                    <button type="button" onclick="toggleUserForm()" class="btn-secondary" id="toggleFormBtn">Регистрация</button>
+                    <button type="button" onclick="showRoleSelection()" class="btn-secondary">Назад</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Панель администратора -->
+        <div id="adminPanel" class="admin-panel" style="display: none;">
+            <header class="admin-header">
+                <h1>🔐 Панель администратора</h1>
+                <div class="header-actions">
+                    <span id="adminName">admin</span>
+                    <button type="button" onclick="logout()" class="btn-logout">Выйти</button>
+                </div>
+            </header>
+
+            <div class="admin-content">
+                <!-- Вкладки -->
+                <div class="admin-tabs">
+                    <button class="tab-btn active" onclick="showTab('documents', event)">Документы</button>
+                    <button class="tab-btn" onclick="showTab('settings', event)">Настройки</button>
+                </div>
+
+                <!-- Вкладка документов -->
+                <div id="documentsTab" class="tab-content active">
+                    <div class="upload-section">
+                        <h3>Загрузка документов</h3>
+                        <div class="upload-controls">
+                            <input type="file" id="fileInput" accept=".pdf,.docx" />
+                            <button type="button" onclick="uploadDocument()" class="btn-primary">Загрузить</button>
+                        </div>
+                        <div id="uploadStatus" class="upload-status"></div>
+                    </div>
+
+                    <div class="documents-section">
+                        <h3>Загруженные документы</h3>
+                        <div id="documentsList" class="documents-list">
+                            <p class="placeholder">Загрузка списка документов...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Вкладка настроек -->
+                <div id="settingsTab" class="tab-content" style="display: none;">
+                    <h3>Настройки эмбеддинга</h3>
+                    <form onsubmit="saveSettings(event)" class="settings-form">
+                        <div class="form-group">
+                            <label for="chunkSize">Размер чанка (100-2000)</label>
+                            <input type="number" id="chunkSize" min="100" max="2000" value="800">
+                            <small>Количество символов в одном фрагменте документа</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="chunkOverlap">Overlap (0-500)</label>
+                            <input type="number" id="chunkOverlap" min="0" max="500" value="150">
+                            <small>Перекрытие между соседними фрагментами</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="topK">Top K результатов (1-20)</label>
+                            <input type="number" id="topK" min="1" max="20" value="5">
+                            <small>Количество релевантных фрагментов для контекста</small>
+                        </div>
+                        <div id="settingsStatus" class="settings-status"></div>
+                        <button type="submit" class="btn-primary">Сохранить настройки</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Панель пользователя -->
+        <div id="userPanel" class="user-panel" style="display: none;">
+            <header class="user-header">
+                <div class="header-left">
+                    <button type="button" onclick="toggleSidebar()" class="btn-menu">☰</button>
+                    <h1>RAG Document System</h1>
+                </div>
+                <div class="header-actions">
+                    <span id="sessionInfo" class="session-info"></span>
+                    <button type="button" onclick="logout()" class="btn-logout">Выйти</button>
+                </div>
+            </header>
+
+            <div class="user-content">
+                <!-- Боковая панель с чатами -->
+                <aside id="chatSidebar" class="chat-sidebar">
+                    <div class="sidebar-header">
+                        <h3>История чатов</h3>
+                        <div class="sidebar-actions">
+                            <button type="button" onclick="loadChats()" class="btn-refresh" title="Обновить список чатов">&#x21bb;</button>
+                            <button type="button" onclick="startNewChat()" class="btn-new-chat">+ Новый чат</button>
+                        </div>
+                    </div>
+                    <div id="chatsList" class="chats-list">
+                        <p class="placeholder">Нет чатов</p>
+                    </div>
+                </aside>
+
+                <!-- Основная панель чата -->
+                <main class="chat-main">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="welcome-message">
+                            <h2>Добро пожаловать!</h2>
+                            <p>Задайте вопрос по технической документации</p>
+                        </div>
+                    </div>
+
+                    <div class="chat-input-container">
+                        <input
+                            type="text"
+                            id="questionInput"
+                            placeholder="Задайте вопрос по документации..."
+                            onkeypress="handleKeyPress(event)"
+                        />
+                        <button type="button" onclick="sendQuery()" id="sendBtn">Отправить</button>
+                    </div>
+                </main>
+
+                <!-- Панель с источниками -->
+                <aside class="sources-panel">
+                    <h3>Источники</h3>
+                    <div id="sourcesView" class="sources-view">
+                        <p class="placeholder">Релевантные фрагменты будут показаны здесь</p>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+
+    <!-- Markdown parser -->
+    <script src="marked.min.js?v=1"></script>
+    <script src="script.js?v=5"></script>
+</body>
+</html>
